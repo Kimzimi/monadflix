@@ -1,0 +1,1037 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MonadFlix - Monad Ecosystem Discovery Layer</title>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
+        'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
+        sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+    .scrollbar-hide::-webkit-scrollbar {
+      display: none;
+    }
+    .scrollbar-hide {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* Netflix-style intro animation */
+    @keyframes monadIntro {
+      0% {
+        opacity: 0;
+        transform: scale(0.3);
+      }
+      50% {
+        opacity: 1;
+        transform: scale(1.1);
+      }
+      70% {
+        transform: scale(0.95);
+      }
+      100% {
+        opacity: 0;
+        transform: scale(1);
+      }
+    }
+
+    .monad-intro {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      background: #141414;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+      animation: fadeOut 0.5s ease-in-out 2.5s forwards;
+    }
+
+    .monad-intro img {
+      width: 200px;
+      height: 200px;
+      animation: monadIntro 2.5s ease-in-out;
+    }
+
+    @keyframes fadeOut {
+      to {
+        opacity: 0;
+        visibility: hidden;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script>
+    const { useState, useEffect } = React;
+
+    // Icon Components
+    const Play = ({ className, size = 24, fill }) => (
+      React.createElement('svg', {
+        className,
+        width: size,
+        height: size,
+        viewBox: '0 0 24 24',
+        fill: fill || 'none',
+        stroke: fill ? 'none' : 'currentColor',
+        strokeWidth: 2
+      },
+        React.createElement('polygon', { points: '5 3 19 12 5 21 5 3', fill: fill || 'currentColor' })
+      )
+    );
+
+    const Info = ({ className, size = 24 }) => (
+      React.createElement('svg', { className, width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2 },
+        React.createElement('circle', { cx: 12, cy: 12, r: 10 }),
+        React.createElement('line', { x1: 12, y1: 16, x2: 12, y2: 12 }),
+        React.createElement('line', { x1: 12, y1: 8, x2: 12.01, y2: 8 })
+      )
+    );
+
+    const Bell = ({ className, size = 24 }) => (
+      React.createElement('svg', { className, width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2 },
+        React.createElement('path', { d: 'M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9' }),
+        React.createElement('path', { d: 'M13.73 21a2 2 0 0 1-3.46 0' })
+      )
+    );
+
+    const Search = ({ className, size = 24 }) => (
+      React.createElement('svg', { className, width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2 },
+        React.createElement('circle', { cx: 11, cy: 11, r: 8 }),
+        React.createElement('path', { d: 'm21 21-4.35-4.35' })
+      )
+    );
+
+    const Wallet = ({ className, size = 24 }) => (
+      React.createElement('svg', { className, width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2 },
+        React.createElement('path', { d: 'M21 12V7H5a2 2 0 0 1 0-4h14v4' }),
+        React.createElement('path', { d: 'M3 5v14a2 2 0 0 0 2 2h16v-5' }),
+        React.createElement('path', { d: 'M18 12a2 2 0 0 0 0 4h4v-4Z' })
+      )
+    );
+
+    const Menu = ({ className, size = 24 }) => (
+      React.createElement('svg', { className, width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2 },
+        React.createElement('line', { x1: 4, y1: 12, x2: 20, y2: 12 }),
+        React.createElement('line', { x1: 4, y1: 6, x2: 20, y2: 6 }),
+        React.createElement('line', { x1: 4, y1: 18, x2: 20, y2: 18 })
+      )
+    );
+
+    const X = ({ className, size = 24 }) => (
+      React.createElement('svg', { className, width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2 },
+        React.createElement('line', { x1: 18, y1: 6, x2: 6, y2: 18 }),
+        React.createElement('line', { x1: 6, y1: 6, x2: 18, y2: 18 })
+      )
+    );
+
+    const Flame = ({ className, size = 24 }) => (
+      React.createElement('svg', { className, width: size, height: size, viewBox: '0 0 24 24', fill: 'currentColor', stroke: 'none' },
+        React.createElement('path', { d: 'M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z' })
+      )
+    );
+
+    const Coins = ({ className, size = 24 }) => (
+      React.createElement('svg', { className, width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2 },
+        React.createElement('circle', { cx: 8, cy: 8, r: 6 }),
+        React.createElement('path', { d: 'M18.09 10.37A6 6 0 1 1 10.34 18' }),
+        React.createElement('path', { d: 'M7 6h1v4' })
+      )
+    );
+
+    const Gamepad2 = ({ className, size = 24 }) => (
+      React.createElement('svg', { className, width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2 },
+        React.createElement('line', { x1: 6, y1: 11, x2: 10, y2: 11 }),
+        React.createElement('line', { x1: 8, y1: 9, x2: 8, y2: 13 }),
+        React.createElement('line', { x1: 15, y1: 12, x2: 15.01, y2: 12 }),
+        React.createElement('line', { x1: 18, y1: 10, x2: 18.01, y2: 10 }),
+        React.createElement('path', { d: 'M17.32 5H6.68a4 4 0 0 0-3.978 3.59c-.006.052-.01.101-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258-.007-.05-.011-.1-.017-.151A4 4 0 0 0 17.32 5z' })
+      )
+    );
+
+    const Plus = ({ className, size = 24 }) => (
+      React.createElement('svg', { className, width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2 },
+        React.createElement('line', { x1: 12, y1: 5, x2: 12, y2: 19 }),
+        React.createElement('line', { x1: 5, y1: 12, x2: 19, y2: 12 })
+      )
+    );
+
+    const Check = ({ className, size = 24 }) => (
+      React.createElement('svg', { className, width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2 },
+        React.createElement('polyline', { points: '20 6 9 17 4 12' })
+      )
+    );
+
+    // Configuration
+    const MONAD_CHAIN_ID = '0x279f';
+    const MONAD_RPC_URL = 'https://testnet-rpc.monad.xyz/';
+
+    // All projects from GitHub
+    const ALL_PROJECTS = [
+      {"name": "0x", "url": "https://0x.org/"},
+      {"name": "AUSD", "url": "https://agora.finance"},
+      {"name": "AZEx", "url": "https://azex.io/home"},
+      {"name": "Aarna", "url": "https://www.aarna.ai/"},
+      {"name": "Accountable", "url": "https://yield.accountable.capital/"},
+      {"name": "Across Protocol", "url": "https://across.to/"},
+      {"name": "Acurast", "url": "https://acurast.com/"},
+      {"name": "AethonSwap", "url": "https://www.aethonswap.com/"},
+      {"name": "Alchemy", "url": "https://alchemy.com"},
+      {"name": "AllDomains", "url": "https://monad.alldomains.id/"},
+      {"name": "Allium", "url": "https://www.allium.so/"},
+      {"name": "Ambient", "url": "https://monad.ambient.finance"},
+      {"name": "Ambire Wallet", "url": "https://www.ambire.com"},
+      {"name": "Amertis", "url": "https://amertis.exchange/"},
+      {"name": "Ammalgam", "url": "https://alpha.ammalgam.xyz/"},
+      {"name": "ApeBond", "url": "https://ape.bond"},
+      {"name": "Apriori", "url": "http://testnet-staking.apr.io"},
+      {"name": "Atlantis", "url": "https://atlantisdex.xyz"},
+      {"name": "Atomic Wallet", "url": "https://atomicwallet.io/"},
+      {"name": "Azaar", "url": "https://azaar.com/"},
+      {"name": "Backpack Wallet", "url": "https://backpack.app/"},
+      {"name": "Balancer", "url": "https://balancer.fi/"},
+      {"name": "Band Protocol", "url": "https://www.bandprotocol.com/"},
+      {"name": "Bean Exchange", "url": "https://bean.exchange/"},
+      {"name": "Bebop", "url": "https://bebop.xyz/"},
+      {"name": "Biconomy", "url": "http://biconomy.io"},
+      {"name": "Bima", "url": "https://bima.money/"},
+      {"name": "Birdeye", "url": "https://birdeye.so/"},
+      {"name": "Birdeye Data Services", "url": "https://bds.birdeye.so/"},
+      {"name": "Bitget Wallet", "url": "https://web3.bitget.com/en?source=bitget"},
+      {"name": "Blazpay", "url": "https://blazpay.com"},
+      {"name": "BlockStreet", "url": "https://blockstreet.money/"},
+      {"name": "BlockVision", "url": "https://blockvision.org/"},
+      {"name": "Blockdaemon", "url": "https://www.blockdaemon.com/"},
+      {"name": "Blocklive", "url": "https://blocklive.io"},
+      {"name": "Breath of Estova", "url": "https://www.breathofestova.com/"},
+      {"name": "Buzzing Club", "url": "https://www.buzzing.club/"},
+      {"name": "Bybit Web3 Wallet", "url": "https://www.bybit.com/en/web3"},
+      {"name": "CPLX", "url": "https://cplx.io"},
+      {"name": "CULT", "url": "https://www.cult.trade/"},
+      {"name": "Caddy Finance", "url": "https://caddy.finance/"},
+      {"name": "Capa", "url": "https://capa.fi/"},
+      {"name": "Castora", "url": "https://castora.xyz"},
+      {"name": "Catton AI", "url": "https://catton.ai"},
+      {"name": "Celeris", "url": "https://celeris.exchange"},
+      {"name": "Chainbase", "url": "https://chainbase.com/"},
+      {"name": "Chainlink", "url": "https://chain.link/"},
+      {"name": "Chainsight", "url": "https://chainsight.network/"},
+      {"name": "Chronicle", "url": "https://chroniclelabs.org/"},
+      {"name": "Clober", "url": "https://alpha.clober.io/?utm_source=monad_eco&utm_medium=referral"},
+      {"name": "CoNFT", "url": "https://conft.app"},
+      {"name": "Codex", "url": "https://www.codex.io"},
+      {"name": "Coin98 AI Wallet", "url": "https://coin98.com/"},
+      {"name": "Covenant", "url": "https://covenant.finance"},
+      {"name": "Crust Finance", "url": "https://crust.finance"},
+      {"name": "Crystal", "url": "https://crystal.exchange"},
+      {"name": "Cult Markets", "url": "https://testnet.cultmarkets.com/"},
+      {"name": "Curvance", "url": "https://monad.curvance.com/monad"},
+      {"name": "Cycle Network", "url": "https://www.cyclenetwork.io/"},
+      {"name": "Cyferio", "url": "https://cyferio.com"},
+      {"name": "DAU Cards", "url": "https://gmonad.daucards.com/"},
+      {"name": "DRKVRS", "url": "https://www.drkvrs.io"},
+      {"name": "DRPC", "url": "https://drpc.org"},
+      {"name": "DashX", "url": "https://dashx.xyz"},
+      {"name": "Defined", "url": "https://defined.fi"},
+      {"name": "Demask Finance", "url": "https://demask.finance/"},
+      {"name": "Dialect", "url": "http://www.dialect.to"},
+      {"name": "Diffuse", "url": "https://www.diffuse.fi/"},
+      {"name": "Dirol Protocol", "url": "https://dex.dirol.io/swap"},
+      {"name": "DiscoCats", "url": "https://mydiscocats.com/"},
+      {"name": "Doppler", "url": "https://doppler.lol/"},
+      {"name": "Drake", "url": "https://drake.exchange/"},
+      {"name": "Dune", "url": "http://dune.com/home"},
+      {"name": "Dusted", "url": "https://www.dusted.app"},
+      {"name": "Dynamic", "url": "https://www.dynamic.xyz/"},
+      {"name": "Dyson Finance", "url": "https://dyson.finance/"},
+      {"name": "ELFi", "url": "https://www.elfi.xyz/"},
+      {"name": "EOracle", "url": "https://www.eoracle.io/"},
+      {"name": "Eisen Finance", "url": "https://eisenfinance.com/"},
+      {"name": "Enjoyoors", "url": "https://enjoyoors.xyz"},
+      {"name": "Entangle", "url": "https://entangle.fi/"},
+      {"name": "Envio", "url": "https://envio.dev/"},
+      {"name": "Euclid Protocol", "url": "https://www.euclidprotocol.io/"},
+      {"name": "Euler", "url": "http://euler.finance"},
+      {"name": "FUKU", "url": "https://testnet.fukunad.xyz/"},
+      {"name": "FWX", "url": "https://fwx.finance"},
+      {"name": "Fans3 AI", "url": "https://www.fans3.ai/"},
+      {"name": "Farcaster", "url": "http://farcaster.xyz/"},
+      {"name": "FastLane", "url": "https://www.fastlane.xyz/"},
+      {"name": "Fiamma", "url": "https://fiammalabs.io/"},
+      {"name": "Fizen.io", "url": "https://fizen.io/"},
+      {"name": "Flap", "url": "https://monad.flap.sh/board"},
+      {"name": "Flipside Crypto", "url": "https://flipsidecrypto.com"},
+      {"name": "Folks Finance", "url": "https://folks.finance/"},
+      {"name": "Fonbnk", "url": "https://www.fonbnk.com/"},
+      {"name": "Fortytwo", "url": "https://fortytwo.network/"},
+      {"name": "FoxWallet", "url": "https://foxwallet.com/en"},
+      {"name": "GM Agents", "url": "https://gmagents.ai/"},
+      {"name": "Garden", "url": "https://garden.finance/"},
+      {"name": "Gasp", "url": "https://www.gasp.xyz/"},
+      {"name": "Gateway", "url": "https://gateway.tech/"},
+      {"name": "Gearbox Protocol", "url": "https://gearbox.fi/"},
+      {"name": "Gelato", "url": "https://www.gelato.network/"},
+      {"name": "Ghost", "url": "https://tryghost.xyz/"},
+      {"name": "Gifted.art", "url": "https://gifted.art/"},
+      {"name": "GoPlus", "url": "http://gopluslabs.io/"},
+      {"name": "GoldRush by Covalent", "url": "https://goldrush.dev/"},
+      {"name": "Golden Goose", "url": "https://test.goose.farm/goose"},
+      {"name": "Goldsky", "url": "https://goldsky.com/"},
+      {"name": "Gorillionaire", "url": "https://www.gorillionai.re/"},
+      {"name": "HaHa Wallet", "url": "https://www.haha.me/"},
+      {"name": "Hashflow", "url": "https://app.hashflow.com/"},
+      {"name": "Hawk Terminal", "url": "https://hawkterminal.com/"},
+      {"name": "Hemera", "url": "https://thehemera.com/"},
+      {"name": "Henry Labs", "url": "https://www.henrylabs.xyz/"},
+      {"name": "Hive", "url": "https://bhive.finance/"},
+      {"name": "Hyperlane", "url": "https://hyperlane.xyz/"},
+      {"name": "INFINIT", "url": "https://infinit.tech/"},
+      {"name": "IZUMi Finance", "url": "https://alpha.izumi.finance/trade/swap"},
+      {"name": "Impossible Finance", "url": "https://impossible.finance/"},
+      {"name": "Index Network", "url": "https://index.network/"},
+      {"name": "Jenius", "url": "https://jenius.rndm.io/"},
+      {"name": "Jumper Exchange", "url": "https://jumper.exchange/?utm_source=monad_ecosystem&utm_medium=referral&utm_campaign=monad_integration"},
+      {"name": "KINETK", "url": "https://www.kinetk.ai/"},
+      {"name": "Kansei", "url": "https://kansei.finance/trade"},
+      {"name": "KiloEx", "url": "https://www.kiloex.io/"},
+      {"name": "Kingdomly", "url": "https://www.kingdomly.app/"},
+      {"name": "Kintsu", "url": "https://kintsu.xyz/"},
+      {"name": "Kinza Finance", "url": "https://monad-test.kinza.finance/#/"},
+      {"name": "Kizzy", "url": "https://kizzy.io/"},
+      {"name": "Kodeus AI", "url": "https://kodeus.ai/"},
+      {"name": "Koywe", "url": "https://www.koywe.com/en/home"},
+      {"name": "KuCoin Web3 Wallet", "url": "https://www.kucoin.com/download"},
+      {"name": "Kuru", "url": "https://kuru.io/"},
+      {"name": "LAGOON", "url": "https://lagoon.finance/"},
+      {"name": "LEVR.bet", "url": "http://levr.bet/"},
+      {"name": "LFJ", "url": "https://pandaria.lfj.gg/"},
+      {"name": "LI.FI", "url": "https://li.fi/"},
+      {"name": "LayerZero", "url": "https://layerzero.network/"},
+      {"name": "Layerhub", "url": "https://layerhub.xyz/"},
+      {"name": "Leap Wallet", "url": "https://www.leapwallet.io/"},
+      {"name": "Legends of Elysium", "url": "https://legendsofelysium.io/"},
+      {"name": "LeverUp", "url": "https://leverup.xyz/"},
+      {"name": "Likwid", "url": "https://likwid.fi/"},
+      {"name": "Lombard", "url": "https://lombard.finance/"},
+      {"name": "LootGO", "url": "https://lootgo.app/"},
+      {"name": "Lootify", "url": "https://beta.lootify.xyz/"},
+      {"name": "Lumiterra", "url": "https://lumiterra.net/"},
+      {"name": "M0narch", "url": "https://m0narch.xyz/"},
+      {"name": "MERV", "url": "https://merv.wtf/"},
+      {"name": "Mace", "url": "https://www.mace.ag/"},
+      {"name": "Mach Exchange", "url": "https://mach.exchange/"},
+      {"name": "Madhouse", "url": "https://madhouse.ag/"},
+      {"name": "Magic Eden", "url": "https://magiceden.io/"},
+      {"name": "Magma", "url": "https://www.magmastaking.xyz/"},
+      {"name": "Mahjong123", "url": "https://monad.mahjong123.io/"},
+      {"name": "Memesteroid", "url": "https://memesteroid.fun/"},
+      {"name": "Mentaport", "url": "https://www.mentaport.com/"},
+      {"name": "Meow Finance", "url": "https://meowfi.xyz/"},
+      {"name": "Meta Leap", "url": "https://metaleap.io/"},
+      {"name": "MetaKeep", "url": "https://metakeep.xyz/"},
+      {"name": "Mflo", "url": "https://mflo.ai/"},
+      {"name": "MindAgentsAI", "url": "http://mindagents.net/"},
+      {"name": "Mintpad", "url": "https://mintpad.co/"},
+      {"name": "Mobula", "url": "https://mobula.io/"},
+      {"name": "MonadExplorer by BlockVision", "url": "https://monadexplorer.com/"},
+      {"name": "Monadata AI", "url": "https://monadata.ai/"},
+      {"name": "Monday Trade", "url": "https://monday.trade/"},
+      {"name": "Monorail", "url": "https://monorail.xyz/"},
+      {"name": "Morpheus", "url": "https://morpheus.farm/"},
+      {"name": "Moseiki", "url": "https://moseiki.app/"},
+      {"name": "Mozi", "url": "https://mozi.finance/"},
+      {"name": "Mu Digital", "url": "https://mudigital.net/"},
+      {"name": "Multipli.fi", "url": "https://multipli.fi/"},
+      {"name": "Multisynq", "url": "https://multisynq.io/"},
+      {"name": "NADSA", "url": "https://nadsa.space/"},
+      {"name": "NFTs2Me", "url": "http://nfts2me.com/app/monad-testnet/"},
+      {"name": "NXTchain", "url": "https://www.nxtchain.com/"},
+      {"name": "Nabla Finance", "url": "https://www.nabla.fi/"},
+      {"name": "Nad.fun", "url": "https://testnet.nad.fun/"},
+      {"name": "NadSmith", "url": "https://x.com/NadSmith_"},
+      {"name": "Narrative", "url": "https://www.testnet.narrative.xyz/"},
+      {"name": "Narwhal Finance", "url": "https://testnet.narwhal.finance/"},
+      {"name": "Neverland", "url": "https://neverland.money/"},
+      {"name": "Nillion", "url": "http://www.nillion.com/"},
+      {"name": "Nitro by Router Protocol", "url": "https://app.routernitro.com/swap"},
+      {"name": "NitroFinance", "url": "https://nitrofinance.xyz/"},
+      {"name": "Nomas Wallet", "url": "https://nomaswallet.com/"},
+      {"name": "Nostra", "url": "https://monad.nostra.finance/lend-borrow"},
+      {"name": "Notifi", "url": "https://notifi.network/"},
+      {"name": "Noves", "url": "https://noves.fi/"},
+      {"name": "Nubila", "url": "https://nubila.ai/"},
+      {"name": "Nunchi", "url": "https://nunchi.trade/"},
+      {"name": "OKX Explorer", "url": "https://www.okx.com/web3/explorer/monad-testnet"},
+      {"name": "OKX Wallet", "url": "https://www.okx.com/web3"},
+      {"name": "OSL Pay", "url": "https://www.osl-pay.com/"},
+      {"name": "OctoSwap", "url": "https://octo.exchange/"},
+      {"name": "Omnia", "url": "https://www.omnia.lol/"},
+      {"name": "Opals", "url": "https://opals.io/"},
+      {"name": "OpenOcean", "url": "https://openocean.finance/"},
+      {"name": "OpenSea", "url": "https://opensea.io/"},
+      {"name": "Orbiter Finance", "url": "https://www.orbiter.finance/"},
+      {"name": "Orderly", "url": "https://orderly.network/"},
+      {"name": "Orochi Network", "url": "http://www.orochi.network/"},
+      {"name": "Outpost Surge", "url": "https://www.outpostsurge.com/"},
+      {"name": "Owlto Finance", "url": "https://owlto.finance/"},
+      {"name": "PLAY Network", "url": "https://www.theplay.network/"},
+      {"name": "POINK", "url": "https://poink.xyz/"},
+      {"name": "PancakeSwap", "url": "https://pancakeswap.finance/"},
+      {"name": "Pangea", "url": "https://pangea.foundation/"},
+      {"name": "Para", "url": "https://getpara.com/"},
+      {"name": "Pecker", "url": "https://pecker.so/"},
+      {"name": "Peridot", "url": "https://peridot.finance/"},
+      {"name": "Permute Finance", "url": "https://permute.finance/"},
+      {"name": "Perpl", "url": "https://perpl.xyz/"},
+      {"name": "Phantom", "url": "https://phantom.com/"},
+      {"name": "Pimlico", "url": "https://www.pimlico.io/"},
+      {"name": "Pingu Exchange", "url": "https://pingu.exchange/"},
+      {"name": "Plato", "url": "https://m.getplato.app/monad"},
+      {"name": "PolyFlow", "url": "https://app.polyflow.tech/"},
+      {"name": "Poply", "url": "https://poply.xyz/"},
+      {"name": "Poster.fun", "url": "https://www.monad.xyz/poster.fun"},
+      {"name": "Primex Finance", "url": "https://primex.finance/"},
+      {"name": "Primus", "url": "https://primuslabs.xyz/"},
+      {"name": "Privy", "url": "http://privy.io/"},
+      {"name": "Proof-of-Skill", "url": "https://proofofskill.org/"},
+      {"name": "Puffer Finance", "url": "https://linktr.ee/puffer_finance"},
+      {"name": "PumpBTC", "url": "https://testnet.pumpbtc.xyz/"},
+      {"name": "Purps", "url": "https://www.purps.xyz/"},
+      {"name": "Pyth Network", "url": "http://pyth.network/"},
+      {"name": "QuickNode", "url": "https://www.quicknode.com/"},
+      {"name": "Rabble", "url": "https://app.rabble.pro/?utm=MONAD"},
+      {"name": "RareBetSports", "url": "https://rarelink.rarebetsports.io/"},
+      {"name": "Rayvo", "url": "https://rayvo.gitbook.io/rayvo"},
+      {"name": "RedStone", "url": "https://www.redstone.finance/"},
+      {"name": "Redbrick", "url": "https://redbrick.land/monad"},
+      {"name": "Relend Network", "url": "https://relend.network/"},
+      {"name": "Renzo", "url": "https://www.renzoprotocol.com/"},
+      {"name": "Reown", "url": "https://reown.com/"},
+      {"name": "Reservoir", "url": "https://reservoir.tools/"},
+      {"name": "RgbClash", "url": "https://rgbclash.xyz/"},
+      {"name": "Rhino.fi", "url": "https://rhino.fi/"},
+      {"name": "Rubic", "url": "https://testnet.rubic.exchange/"},
+      {"name": "Rug Rumble", "url": "http://rugrumble.xyz/"},
+      {"name": "Rumi", "url": "https://rumilabs.io/"},
+      {"name": "SQD", "url": "https://www.sqd.ai/"},
+      {"name": "STAGE.fun", "url": "https://stage.fun/"},
+      {"name": "SafePal", "url": "https://www.safepal.com/"},
+      {"name": "Scatter.art", "url": "https://www.scatter.art/"},
+      {"name": "Sela Network", "url": "https://www.selanetwork.io/"},
+      {"name": "Sherpa", "url": "https://app.sherpa.trade/lander"},
+      {"name": "Showdown", "url": "https://showdown.win/"},
+      {"name": "Sidekick", "url": "https://sidekick.fans/"},
+      {"name": "SkyTrade", "url": "https://sky.trade/"},
+      {"name": "Slogain", "url": "https://monad.slogain.gg/"},
+      {"name": "Solv Protocol", "url": "https://solv.finance/"},
+      {"name": "Spine Finance", "url": "https://spine.finance/"},
+      {"name": "Sprout", "url": "https://www.sproutfi.xyz/"},
+      {"name": "StakeStone", "url": "https://stakestone.io/"},
+      {"name": "Stargate", "url": "https://stargate.finance/"},
+      {"name": "StationX", "url": "https://stationx.network/"},
+      {"name": "Stork", "url": "https://www.stork.network/"},
+      {"name": "SubQuery", "url": "https://subquery.network/"},
+      {"name": "Sumer", "url": "https://app.sumer.money/"},
+      {"name": "Sunscreen", "url": "https://sunscreen.tech/"},
+      {"name": "Swaap", "url": "https://www.swaap.finance/"},
+      {"name": "Switchboard", "url": "https://switchboard.xyz/"},
+      {"name": "Swyrl Finance", "url": "https://swyrl.finance/"},
+      {"name": "T3rn", "url": "https://t3rn.io/"},
+      {"name": "Tadle", "url": "https://tadle.com/en"},
+      {"name": "Talentum", "url": "https://monad.talentum.id/"},
+      {"name": "Tally", "url": "https://www.tally.xyz/"},
+      {"name": "Tarobase", "url": "https://tarobase.com/"},
+      {"name": "Terminal 3", "url": "https://www.terminal3.io/"},
+      {"name": "Tezza Poker", "url": "https://t.me/playtezzapoker_bot"},
+      {"name": "The Graph", "url": "https://thegraph.com/"},
+      {"name": "The Vape Labs", "url": "https://app.thevapelabs.io/"},
+      {"name": "Thirdweb", "url": "https://thirdweb.com/"},
+      {"name": "Timelock", "url": "https://www.timelock.trade/"},
+      {"name": "Timeswap", "url": "https://timeswap.io/"},
+      {"name": "TokenPocket", "url": "https://www.tokenpocket.pro/"},
+      {"name": "TownSquare", "url": "https://www.townsq.xyz/"},
+      {"name": "Tread.fi", "url": "http://www.tread.fi/"},
+      {"name": "Triton One", "url": "https://triton.one/"},
+      {"name": "Turnkey", "url": "https://www.turnkey.com/"},
+      {"name": "TypeX", "url": "https://typex.cc/"},
+      {"name": "Uniswap", "url": "https://app.uniswap.org/"},
+      {"name": "Uniswap Wallet", "url": "https://wallet.uniswap.org/"},
+      {"name": "Unmarshal", "url": "https://unmarshal.ai/"},
+      {"name": "Valor Quest", "url": "https://t.me/ValorQuestBot"},
+      {"name": "Web3Auth", "url": "https://web3auth.io/"},
+      {"name": "Winks.fun", "url": "https://www.winks.fun/"},
+      {"name": "Wonad", "url": "https://www.thiswonad.xyz/"},
+      {"name": "Wormhole", "url": "https://wormhole.com/"},
+      {"name": "X2C", "url": "https://x2c.fun/"},
+      {"name": "XL", "url": "https://testnet.xl.fun/monad"},
+      {"name": "Yamata", "url": "https://yamata.io/"},
+      {"name": "YieldKingZ", "url": "https://test-monad.yieldkingz.io/"},
+      {"name": "Zapry", "url": "https://www.zapry.net/"},
+      {"name": "Zerion", "url": "https://zerion.io/api"},
+      {"name": "ZeroDev", "url": "https://zerodev.app/"},
+      {"name": "Zona", "url": "https://www.zona.finance/"},
+      {"name": "dFusion AI", "url": "https://www.dfusion.ai/"}
+    ];
+
+    // Auto-categorize projects
+    function categorizeProject(name, url) {
+      const nameLower = name.toLowerCase();
+      const urlLower = url.toLowerCase();
+
+      // DEX / Swap / Exchange
+      if (nameLower.includes('swap') || nameLower.includes('dex') || nameLower.includes('exchange') ||
+          nameLower.includes('pancake') || nameLower.includes('balancer') || nameLower.includes('curve') ||
+          nameLower.includes('ambient') || nameLower.includes('jumper') || nameLower.includes('rubic') ||
+          urlLower.includes('swap') || urlLower.includes('dex') || urlLower.includes('exchange')) {
+        return 'defi';
+      }
+
+      // Wallet
+      if (nameLower.includes('wallet') || nameLower.includes('phantom') || nameLower.includes('metamask')) {
+        return 'wallet';
+      }
+
+      // Lending / Finance
+      if (nameLower.includes('lend') || nameLower.includes('finance') || nameLower.includes('yield') ||
+          nameLower.includes('stake') || nameLower.includes('staking') || nameLower.includes('vault') ||
+          nameLower.includes('protocol') && !nameLower.includes('oracle')) {
+        return 'defi';
+      }
+
+      // NFT / Art / Collectibles
+      if (nameLower.includes('nft') || nameLower.includes('art') || nameLower.includes('opensea') ||
+          nameLower.includes('magic eden') || nameLower.includes('gifted') || nameLower.includes('scatter')) {
+        return 'nft';
+      }
+
+      // Gaming
+      if (nameLower.includes('game') || nameLower.includes('play') || nameLower.includes('legend') ||
+          nameLower.includes('rumble') || nameLower.includes('poker') || nameLower.includes('quest') ||
+          nameLower.includes('kingdomly') || nameLower.includes('lumiterra')) {
+        return 'gaming';
+      }
+
+      // Infrastructure / Dev Tools
+      if (nameLower.includes('oracle') || nameLower.includes('chainlink') || nameLower.includes('graph') ||
+          nameLower.includes('rpc') || nameLower.includes('node') || nameLower.includes('alchemy') ||
+          nameLower.includes('explorer') || nameLower.includes('api') || nameLower.includes('data')) {
+        return 'infrastructure';
+      }
+
+      // Bridge / Cross-chain
+      if (nameLower.includes('bridge') || nameLower.includes('layer') || nameLower.includes('cross') ||
+          nameLower.includes('wormhole') || nameLower.includes('hyperlane') || nameLower.includes('orbiter')) {
+        return 'bridge';
+      }
+
+      // AI
+      if (nameLower.includes('ai') || nameLower.includes('agent')) {
+        return 'ai';
+      }
+
+      return 'other';
+    }
+
+    // Generate random colors
+    const COLORS = [
+      '836EF9', 'FF6B6B', '4ECDC4', 'FFE66D', '95E1D3',
+      'F38181', 'AA96DA', 'FCBAD3', '6C5CE7', 'FD79A8',
+      '00B894', 'FDCB6E', 'E17055', '74B9FF', 'A29BFE',
+      'FF7675', '00CEC9', 'F8A5C2', '55EFC4', 'FAB1A0',
+      'FF6348', 'F368E0', '48DBfB', 'FF9FF3', 'FEca57',
+      '1DD1A1', 'EE5A6F', 'C4E538', '0ABDE3', 'FD7272'
+    ];
+
+    // Extract domain from URL for logo
+    function getDomainFromUrl(url) {
+      try {
+        const urlObj = new URL(url);
+        return urlObj.hostname.replace('www.', '');
+      } catch (e) {
+        return 'monad.xyz';
+      }
+    }
+
+    // Process all projects
+    const CATEGORIZED_PROJECTS = ALL_PROJECTS.map((proj, idx) => {
+      const domain = getDomainFromUrl(proj.url);
+      const colorIndex = idx % COLORS.length;
+
+      return {
+        id: idx + 1,
+        title: proj.name,
+        desc: `Explore ${proj.name} on Monad`,
+        category: categorizeProject(proj.name, proj.url),
+        match: `${Math.floor(Math.random() * 10) + 85}% Match`,
+        rating: 'Live',
+        image: `https://placehold.co/600x400/${COLORS[colorIndex]}/FFFFFF/png?text=${encodeURIComponent(proj.name)}`,
+        logo: `https://www.google.com/s2/favicons?domain=${domain}&sz=128`,
+        link: proj.url,
+        isNew: idx < 20
+      };
+    });
+
+    const CATEGORIES = [
+      { id: 'trending', title: 'Top 10 Most Viewed Today 🔥', icon: React.createElement(Flame, { className: 'w-5 h-5 text-red-500 mr-2' }) },
+      { id: 'defi', title: 'DeFi & Trading 📈', icon: React.createElement(Coins, { className: 'w-5 h-5 text-yellow-400 mr-2' }) },
+      { id: 'wallet', title: 'Wallets 👛', icon: React.createElement(Wallet, { className: 'w-5 h-5 text-blue-400 mr-2' }) },
+      { id: 'nft', title: 'NFT & Art 🎨', icon: React.createElement(Gamepad2, { className: 'w-5 h-5 text-purple-400 mr-2' }) },
+      { id: 'gaming', title: 'Gaming 🎮', icon: React.createElement(Gamepad2, { className: 'w-5 h-5 text-green-400 mr-2' }) },
+      { id: 'bridge', title: 'Bridges 🌉', icon: React.createElement(Coins, { className: 'w-5 h-5 text-cyan-400 mr-2' }) },
+      { id: 'infrastructure', title: 'Infrastructure ⚙️', icon: React.createElement(Coins, { className: 'w-5 h-5 text-gray-400 mr-2' }) },
+      { id: 'ai', title: 'AI & Agents 🤖', icon: React.createElement(Flame, { className: 'w-5 h-5 text-pink-500 mr-2' }) },
+      { id: 'other', title: 'Others 📦', icon: React.createElement(Coins, { className: 'w-5 h-5 text-orange-400 mr-2' }) },
+    ];
+
+    const HERO_CONTENT = {
+      title: "MONAD: THE SERIES",
+      desc: "Experience the next generation of blockchain performance. 10,000 TPS, 1s block times, and a community like no other. Start your journey into the parallel EVM today.",
+      image: "https://placehold.co/1920x1080/200040/836EF9/png?text=MONAD+MAINNET",
+    };
+
+    // Card Component
+    function Card({ item, myList, toggleMyList }) {
+      const isInList = myList.includes(item.id);
+
+      return React.createElement('div', {
+        className: 'relative flex-none w-[200px] md:w-[240px] aspect-video mr-2 transition-all duration-300 ease-in-out cursor-pointer group z-10 hover:z-50 hover:scale-110'
+      },
+        React.createElement('a', {
+          href: item.link,
+          target: '_blank',
+          rel: 'noopener noreferrer',
+          className: 'block w-full h-full'
+        },
+          React.createElement('div', {
+            className: 'relative w-full h-full rounded-md overflow-hidden'
+          },
+            React.createElement('img', {
+              src: item.image,
+              alt: item.title,
+              className: 'w-full h-full object-cover'
+            }),
+            // Logo overlay in top-right corner
+            React.createElement('img', {
+              src: item.logo,
+              alt: `${item.title} logo`,
+              className: 'absolute top-2 right-2 w-8 h-8 rounded-full bg-white p-1 shadow-lg',
+              onError: (e) => {
+                e.target.style.display = 'none';
+              }
+            }),
+            // Hover overlay
+            React.createElement('div', {
+              className: 'absolute inset-0 bg-gradient-to-t from-black via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col justify-end p-3'
+            },
+              React.createElement('div', { className: 'flex space-x-2 mb-2' },
+                React.createElement('div', {
+                  className: 'bg-white text-black p-1.5 rounded-full hover:bg-gray-200 transition'
+                }, React.createElement(Play, { size: 16, fill: 'black' })),
+                React.createElement('button', {
+                  onClick: (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    toggleMyList(item.id);
+                  },
+                  className: 'border-2 border-gray-400 text-white p-1.5 rounded-full hover:border-white transition'
+                }, isInList ? React.createElement(Check, { size: 16 }) : React.createElement(Plus, { size: 16 }))
+              ),
+              React.createElement('h3', { className: 'text-white font-bold text-sm' }, item.title),
+              React.createElement('div', { className: 'flex items-center space-x-2 mt-1' },
+                React.createElement('span', { className: 'text-green-400 text-xs font-bold' }, item.match),
+                React.createElement('span', { className: 'border border-gray-500 text-gray-300 text-[10px] px-1 rounded' }, item.rating),
+                item.isNew && React.createElement('span', { className: 'text-red-500 text-[10px] font-bold' }, 'New')
+              ),
+              React.createElement('div', { className: 'flex items-center text-xs text-gray-300 mt-1' },
+                React.createElement('span', { className: 'truncate' }, item.desc)
+              )
+            )
+          )
+        )
+      );
+    }
+
+    // Row Component
+    function Row({ title, items, icon, myList, toggleMyList }) {
+      if (items.length === 0) return null;
+
+      return React.createElement('div', { className: 'mb-8 pl-4 md:pl-12 relative z-20' },
+        React.createElement('h2', { className: 'text-white text-lg md:text-2xl font-semibold mb-4 flex items-center group cursor-pointer hover:text-[#836EF9] transition-colors' },
+          icon,
+          title,
+          React.createElement('span', { className: 'ml-2 text-sm text-gray-400' }, `(${items.length})`)
+        ),
+        React.createElement('div', { className: 'flex overflow-x-scroll scrollbar-hide pb-4 space-x-2 md:space-x-4 pr-12' },
+          items.map(item => React.createElement(Card, { key: item.id, item, myList, toggleMyList }))
+        )
+      );
+    }
+
+    // Main App
+    function App() {
+      const [isScrolled, setIsScrolled] = useState(false);
+      const [account, setAccount] = useState(null);
+      const [isMenuOpen, setIsMenuOpen] = useState(false);
+      const [searchQuery, setSearchQuery] = useState('');
+      const [showSearch, setShowSearch] = useState(false);
+      const [selectedCategory, setSelectedCategory] = useState(null);
+      const [myList, setMyList] = useState([]);
+      const [showIntro, setShowIntro] = useState(true);
+
+      // Load My List from localStorage
+      useEffect(() => {
+        const saved = localStorage.getItem('monadflix_mylist');
+        if (saved) {
+          try {
+            setMyList(JSON.parse(saved));
+          } catch (e) {
+            console.error('Failed to load my list');
+          }
+        }
+      }, []);
+
+      // Intro animation
+      useEffect(() => {
+        // Check if intro has been shown before
+        const hasSeenIntro = sessionStorage.getItem('monadflix_intro_shown');
+
+        if (!hasSeenIntro) {
+          // Mark as shown for this session
+          sessionStorage.setItem('monadflix_intro_shown', 'true');
+
+          const hideTimer = setTimeout(() => {
+            setShowIntro(false);
+          }, 3000);
+
+          return () => {
+            clearTimeout(hideTimer);
+          };
+        } else {
+          // Already seen - hide intro immediately
+          setShowIntro(false);
+        }
+      }, []);
+
+      // Save My List to localStorage
+      const toggleMyList = (id) => {
+        setMyList(prev => {
+          const newList = prev.includes(id)
+            ? prev.filter(x => x !== id)
+            : [...prev, id];
+          localStorage.setItem('monadflix_mylist', JSON.stringify(newList));
+          return newList;
+        });
+      };
+
+      useEffect(() => {
+        const handleScroll = () => {
+          setIsScrolled(window.scrollY > 0);
+        };
+        window.addEventListener('scroll', handleScroll);
+        return () => window.removeEventListener('scroll', handleScroll);
+      }, []);
+
+      const connectWallet = async () => {
+        if (typeof window.ethereum !== 'undefined') {
+          try {
+            const accounts = await window.ethereum.request({ method: 'eth_requestAccounts' });
+            setAccount(accounts[0]);
+            checkNetwork();
+          } catch (error) {
+            console.error('Connection failed', error);
+            alert('Failed to connect wallet. Please try again.');
+          }
+        } else {
+          alert('Please install MetaMask or a compatible wallet!');
+        }
+      };
+
+      const checkNetwork = async () => {
+        if (!window.ethereum) return;
+        const chainId = await window.ethereum.request({ method: 'eth_chainId' });
+        if (chainId !== MONAD_CHAIN_ID) {
+          switchToMonad();
+        }
+      };
+
+      const switchToMonad = async () => {
+        if (!window.ethereum) return;
+        try {
+          await window.ethereum.request({
+            method: 'wallet_switchEthereumChain',
+            params: [{ chainId: MONAD_CHAIN_ID }],
+          });
+        } catch (switchError) {
+          if (switchError.code === 4902) {
+            try {
+              await window.ethereum.request({
+                method: 'wallet_addEthereumChain',
+                params: [{
+                  chainId: MONAD_CHAIN_ID,
+                  chainName: 'Monad Testnet',
+                  rpcUrls: [MONAD_RPC_URL],
+                  nativeCurrency: { name: 'MON', symbol: 'MON', decimals: 18 },
+                }],
+              });
+            } catch (addError) {
+              console.error('Failed to add Monad network', addError);
+            }
+          }
+        }
+      };
+
+      const truncateAddress = (addr) => {
+        return `${addr.substring(0, 6)}...${addr.substring(addr.length - 4)}`;
+      };
+
+      // Filter projects based on search and category
+      const filteredProjects = CATEGORIZED_PROJECTS.filter(proj => {
+        if (searchQuery === '') {
+          const matchesCategory = selectedCategory === null || proj.category === selectedCategory;
+          return matchesCategory;
+        }
+
+        const query = searchQuery.toLowerCase();
+        const matchesTitle = proj.title.toLowerCase().includes(query);
+        const matchesUrl = proj.link.toLowerCase().includes(query);
+        const matchesDesc = proj.desc.toLowerCase().includes(query);
+        const matchesSearch = matchesTitle || matchesUrl || matchesDesc;
+
+        const matchesCategory = selectedCategory === null || proj.category === selectedCategory;
+        return matchesSearch && matchesCategory;
+      });
+
+      // Get top 10 trending (first 10 from all projects)
+      const trendingProjects = CATEGORIZED_PROJECTS.slice(0, 10);
+
+      return React.createElement('div', { className: 'bg-[#141414] min-h-screen text-white font-sans overflow-x-hidden' },
+        // Intro Screen
+        showIntro && React.createElement('div', { className: 'monad-intro' },
+          React.createElement('img', {
+            src: './monad.png',
+            alt: 'Monad Logo',
+            onError: (e) => {
+              // Fallback to text logo if image not found
+              e.target.style.display = 'none';
+              e.target.parentElement.innerHTML = '<div style="font-size: 80px; font-weight: 900; color: #836EF9; animation: monadIntro 2.5s ease-in-out;">MONAD</div>';
+            }
+          })
+        ),
+
+        // Navbar
+        React.createElement('nav', { className: `fixed top-0 w-full z-50 transition-colors duration-500 ${isScrolled ? 'bg-[#141414]' : 'bg-gradient-to-b from-black/80 to-transparent'}` },
+          React.createElement('div', { className: 'flex items-center justify-between px-4 md:px-12 py-4' },
+            React.createElement('div', { className: 'flex items-center space-x-8' },
+              React.createElement('div', {
+                className: 'flex items-center space-x-2 cursor-pointer',
+                onClick: () => {
+                  setSelectedCategory(null);
+                  setSearchQuery('');
+                }
+              },
+                React.createElement('img', {
+                  src: './monad.png',
+                  alt: 'Monad Logo',
+                  className: 'w-8 h-8 md:w-10 md:h-10',
+                  onError: (e) => {
+                    e.target.style.display = 'none';
+                  }
+                }),
+                React.createElement('h1', {
+                  className: 'text-3xl md:text-4xl font-extrabold text-[#836EF9] tracking-tighter drop-shadow-lg'
+                },
+                  'MONAD',
+                  React.createElement('span', { className: 'text-white font-light' }, 'FLIX')
+                )
+              ),
+              React.createElement('ul', { className: 'hidden md:flex space-x-6 text-sm font-light text-gray-300' },
+                React.createElement('li', {
+                  className: `hover:text-white cursor-pointer ${selectedCategory === null ? 'font-bold' : ''}`,
+                  onClick: () => setSelectedCategory(null)
+                }, 'Home'),
+                React.createElement('li', {
+                  className: `hover:text-white cursor-pointer ${selectedCategory === 'defi' ? 'font-bold' : ''}`,
+                  onClick: () => setSelectedCategory('defi')
+                }, 'DeFi'),
+                React.createElement('li', {
+                  className: `hover:text-white cursor-pointer ${selectedCategory === 'nft' ? 'font-bold' : ''}`,
+                  onClick: () => setSelectedCategory('nft')
+                }, 'NFTs'),
+                React.createElement('li', {
+                  className: `hover:text-white cursor-pointer ${selectedCategory === 'gaming' ? 'font-bold' : ''}`,
+                  onClick: () => setSelectedCategory('gaming')
+                }, 'Gaming'),
+                React.createElement('li', {
+                  className: `hover:text-white cursor-pointer ${selectedCategory === 'mylist' ? 'font-bold' : ''}`,
+                  onClick: () => setSelectedCategory('mylist')
+                }, 'My List')
+              )
+            ),
+            React.createElement('div', { className: 'flex items-center space-x-6' },
+              React.createElement('div', { className: 'flex items-center space-x-2' },
+                React.createElement('div', { className: 'relative' },
+                  React.createElement('input', {
+                    type: 'text',
+                    placeholder: 'Search projects...',
+                    value: searchQuery,
+                    onChange: (e) => setSearchQuery(e.target.value),
+                    onFocus: () => setShowSearch(true),
+                    className: 'bg-[#1a1a1a] border border-gray-700 text-white pl-10 pr-3 py-1.5 rounded text-sm focus:outline-none focus:border-[#836EF9] w-48 md:w-64 transition-all'
+                  }),
+                  React.createElement(Search, {
+                    className: 'absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400'
+                  }),
+                  searchQuery && React.createElement('button', {
+                    onClick: () => setSearchQuery(''),
+                    className: 'absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-white'
+                  }, React.createElement(X, { size: 16 }))
+                )
+              ),
+              React.createElement(Bell, { className: 'w-5 h-5 cursor-pointer hover:text-gray-300 hidden sm:block' }),
+              React.createElement('button', {
+                onClick: account ? () => {} : connectWallet,
+                className: `flex items-center space-x-2 px-4 py-1.5 rounded-md font-medium transition-all duration-300 ${account ? 'bg-gray-800 text-green-400 border border-green-500/50' : 'bg-[#E50914] hover:bg-[#b2070f] text-white'}`
+              },
+                account
+                  ? React.createElement(React.Fragment, null,
+                      React.createElement('div', { className: 'w-2 h-2 rounded-full bg-green-500 animate-pulse' }),
+                      React.createElement('span', { className: 'text-sm' }, truncateAddress(account))
+                    )
+                  : React.createElement(React.Fragment, null,
+                      React.createElement(Wallet, { className: 'w-4 h-4' }),
+                      React.createElement('span', { className: 'text-sm' }, 'Connect')
+                    )
+              ),
+              React.createElement('div', { className: 'md:hidden' },
+                React.createElement('button', { onClick: () => setIsMenuOpen(!isMenuOpen) },
+                  isMenuOpen ? React.createElement(X, null) : React.createElement(Menu, null)
+                )
+              )
+            )
+          ),
+          isMenuOpen && React.createElement('div', { className: 'md:hidden bg-[#141414] absolute top-16 left-0 w-full p-4 border-t border-gray-800 flex flex-col space-y-4 text-center' },
+            React.createElement('div', {
+              className: 'text-gray-300 hover:text-white cursor-pointer',
+              onClick: () => { setSelectedCategory(null); setIsMenuOpen(false); }
+            }, 'Home'),
+            React.createElement('div', {
+              className: 'text-gray-300 hover:text-white cursor-pointer',
+              onClick: () => { setSelectedCategory('defi'); setIsMenuOpen(false); }
+            }, 'DeFi'),
+            React.createElement('div', {
+              className: 'text-gray-300 hover:text-white cursor-pointer',
+              onClick: () => { setSelectedCategory('nft'); setIsMenuOpen(false); }
+            }, 'NFTs'),
+            React.createElement('div', {
+              className: 'text-gray-300 hover:text-white cursor-pointer',
+              onClick: () => { setSelectedCategory('mylist'); setIsMenuOpen(false); }
+            }, 'My List')
+          )
+        ),
+
+        // Hero Section
+        selectedCategory === null && searchQuery === '' && React.createElement('div', { className: 'relative h-[85vh] w-full' },
+          React.createElement('div', { className: 'absolute inset-0' },
+            React.createElement('img', { src: HERO_CONTENT.image, alt: 'Hero Background', className: 'w-full h-full object-cover opacity-60' }),
+            React.createElement('div', { className: 'absolute inset-0 bg-gradient-to-r from-[#141414] via-[#141414]/40 to-transparent' }),
+            React.createElement('div', { className: 'absolute inset-0 bg-gradient-to-t from-[#141414] via-transparent to-transparent' })
+          ),
+          React.createElement('div', { className: 'absolute top-[30%] left-4 md:left-12 max-w-2xl z-20' },
+            React.createElement('div', { className: 'mb-6' },
+              React.createElement('h1', { className: 'text-6xl md:text-8xl font-black text-transparent bg-clip-text bg-gradient-to-r from-white to-gray-400 drop-shadow-2xl' }, 'MONAD'),
+              React.createElement('p', { className: 'text-2xl text-[#836EF9] font-bold tracking-widest ml-2' }, 'ECOSYSTEM')
+            ),
+            React.createElement('p', { className: 'text-white/90 text-lg md:text-xl font-medium drop-shadow-md mb-8 line-clamp-3' }, HERO_CONTENT.desc),
+            React.createElement('div', { className: 'flex space-x-4' },
+              React.createElement('button', {
+                className: 'flex items-center bg-white text-black px-8 py-3 rounded hover:bg-white/90 transition font-bold text-lg',
+                onClick: () => setSelectedCategory('defi')
+              },
+                React.createElement(Play, { className: 'w-6 h-6 mr-2', fill: 'black' }),
+                'Explore'
+              ),
+              React.createElement('button', { className: 'flex items-center bg-gray-500/70 text-white px-8 py-3 rounded hover:bg-gray-500/50 transition font-bold text-lg backdrop-blur-sm' },
+                React.createElement(Info, { className: 'w-6 h-6 mr-2' }),
+                `${CATEGORIZED_PROJECTS.length} Projects`
+              )
+            )
+          )
+        ),
+
+        // Content Rows
+        React.createElement('div', { className: `relative z-30 ${selectedCategory === null && searchQuery === '' ? '-mt-32' : 'pt-24'} pb-20 space-y-8` },
+          // Show My List
+          selectedCategory === 'mylist' && React.createElement(Row, {
+            key: 'mylist',
+            title: 'My List ❤️',
+            icon: React.createElement(Check, { className: 'w-5 h-5 text-red-500 mr-2' }),
+            items: CATEGORIZED_PROJECTS.filter(p => myList.includes(p.id)),
+            myList,
+            toggleMyList
+          }),
+
+          // Show search results
+          searchQuery !== '' && React.createElement(Row, {
+            key: 'search',
+            title: `Search Results for "${searchQuery}"`,
+            icon: React.createElement(Search, { className: 'w-5 h-5 text-white mr-2' }),
+            items: filteredProjects,
+            myList,
+            toggleMyList
+          }),
+
+          // Show trending if on home
+          selectedCategory === null && searchQuery === '' && React.createElement(Row, {
+            key: 'trending',
+            title: 'Top 10 Most Viewed Today 🔥',
+            icon: React.createElement(Flame, { className: 'w-5 h-5 text-red-500 mr-2' }),
+            items: trendingProjects,
+            myList,
+            toggleMyList
+          }),
+
+          // Show categories
+          searchQuery === '' && CATEGORIES.filter(cat =>
+            cat.id !== 'trending' &&
+            (selectedCategory === null || selectedCategory === cat.id)
+          ).map(cat => {
+            const categoryItems = CATEGORIZED_PROJECTS.filter(d => d.category === cat.id);
+            return React.createElement(Row, {
+              key: cat.id,
+              title: cat.title,
+              icon: cat.icon,
+              items: categoryItems,
+              myList,
+              toggleMyList
+            });
+          })
+        ),
+
+        // Footer
+        React.createElement('footer', { className: 'px-12 py-20 text-gray-500 text-sm bg-black/50 border-t border-gray-800' },
+          React.createElement('div', { className: 'max-w-4xl mx-auto text-center' },
+            React.createElement('p', { className: 'text-[#836EF9] font-bold mb-2' }, `Featuring ${CATEGORIZED_PROJECTS.length} Projects from Monad Ecosystem`),
+            React.createElement('p', null, '© 2025 MonadFlix, Inc.')
+          )
+        )
+      );
+    }
+
+    // Render
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(React.createElement(App));
+  </script>
+</body>
+</html>
